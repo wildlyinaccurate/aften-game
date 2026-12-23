@@ -1,0 +1,119 @@
+name: Build one commit
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  export:
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: godot
+        with:
+          path: |
+            ${{ runner.temp }}/godot/Godot.app
+            ${{ runner.temp }}/godot/_sc_
+            ${{ runner.temp }}/godot/editor_data/export_templates
+          key: godot-macos-arm64-${{ hashFiles('.github/scripts/install-godot.sh') }}
+      - name: Install Godot and export templates
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: bash .github/scripts/install-godot.sh
+      - name: Play through the game and export all four builds
+        run: bash .github/scripts/export.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aften-${{ inputs.commit }}
+          path: build/releases/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  launch:
+    needs: export
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aften-${{ inputs.commit }}
+      - name: Launch Linux and Steam Deck builds
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+
+          for archive in Aften-Linux.tar.gz Aften-Steam-Deck.tar.gz; do
+            folder=$(mktemp -d)
+            tar -xzf "$archive" -C "$folder"
+            "$folder/Aften/Aften.x86_64" --headless --fixed-fps 60 --quit-after 60
+          done
+      - name: Launch Windows build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive -Path Aften-Windows.zip -DestinationPath game
+          $game = Start-Process -FilePath .\game\Aften\Aften.exe -ArgumentList '--headless','--fixed-fps','60','--quit-after','60' -Wait -PassThru
+
+          if ($game.ExitCode -ne 0) {
+            exit $game.ExitCode
+          }
+
+  release:
+    needs: launch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: aften-releases
+      queue: max
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aften-${{ inputs.commit }}
+          path: dist
+      - name: Publish downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ inputs.commit }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          tag="build-$COMMIT"
+
+          if ! draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            gh release create "$tag" --draft --target "$COMMIT" \
+              --title "Aften · ${COMMIT:0:10}" \
+              --notes "Choose your platform under Assets. [Installation instructions]($GITHUB_SERVER_URL/$GH_REPO/tree/$COMMIT#download-and-play)"
+            draft=true
+          fi
+
+          if [[ "$draft" == true ]]; then
+            gh release upload "$tag" dist/Aften-{Windows,macOS}.zip dist/Aften-{Linux,Steam-Deck}.tar.gz --clobber
+          fi
+
+          head=$(gh api "repos/$GH_REPO/commits/$DEFAULT_BRANCH" --jq .sha)
+
+          if [[ "$COMMIT" == "$head" ]]; then
+            gh release edit "$tag" --draft=false --prerelease=false --latest
+          elif [[ "$draft" == true ]]; then
+            gh release edit "$tag" --draft=false --prerelease
+          fi

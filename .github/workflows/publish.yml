@@ -1,0 +1,22 @@
+name: Publish Aften
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        commit: ${{ github.event.commits[0].id && github.event.commits.*.id || fromJSON(format('["{0}"]', github.sha)) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/commit.yml
+    with:
+      commit: ${{ matrix.commit }}

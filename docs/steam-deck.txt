@@ -1,0 +1,42 @@
+Aften
+Steam Deck playtest
+
+Follow the fireflies through three rooms to find a lost tennis ball.
+Both dogs need to reach each exit. You choose who fetches the ball.
+
+Set up once
+
+1. Press STEAM, choose Power, then Switch to Desktop.
+2. Download the archive on the Deck. In the Dolphin file manager, open
+   the archive and extract the Aften folder somewhere permanent,
+   such as Home/Games. Create Games if you need to.
+3. Open Steam on the desktop. Choose Games, then Add a Non-Steam Game
+   to My Library. Browse to the extracted folder and select
+   Aften.x86_64. Choose All Files if the file is hidden.
+4. Choose Add Selected Programs. Use Return to Gaming Mode on the desktop.
+5. Open Library, then Non-Steam, and play Aften.
+
+Keep the extracted folder in place. Steam saves a shortcut to it.
+This is a native Linux game. Leave forced Proton compatibility off.
+
+Controls
+
+Left stick or D-pad    Move
+Hold R2                Run
+Hold A                 Jump higher
+L1                     Switch when both dogs are on the ground
+X                      Slow time as Eve
+B                      Give a paw
+Y                      Fetch the ball when close
+Menu                   Pause, restart the room or quit
+D-pad and A            Select and confirm a menu item
+
+If the game does not start, open the extracted folder in Desktop Mode.
+Use L2 to right-click Aften.x86_64, choose Properties, then
+Permissions, and check that the file can run as a program.
+
+If the buttons behave like a mouse, open the game's controller settings
+in Steam and choose a Gamepad layout.
+
+Valve's Desktop Mode guide
+https://help.steampowered.com/en/faqs/view/671A-4453-E8D2-323C
